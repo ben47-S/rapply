@@ -15,10 +15,53 @@ function dueLabel(dueDate: Date): string {
   return `Le ${due.format("dddd D MMMM [à] HH:mm")}`;
 }
 
+// DayOfWeek Prisma → jour ISO (plugin isoWeek : 1 = lundi .. 7 = dimanche).
+const ISO_WEEKDAY: Record<string, number> = {
+  MONDAY: 1,
+  TUESDAY: 2,
+  WEDNESDAY: 3,
+  THURSDAY: 4,
+  FRIDAY: 5,
+  SATURDAY: 6,
+  SUNDAY: 7,
+};
+
+// Prochain début d'un événement strictement après `now`, en heure serveur
+// (TZ=Europe/Paris en prod — même convention que dueLabel) :
+// - récurrent (dayOfWeek) : prochaine date portant ce jour, à startTime ;
+// - ponctuel (specificDate) : le formulaire stocke `${date}T${startTime}:00.000Z`,
+//   donc le jour civil est la composante UTC et l'heure un wall-clock local ;
+//   null une fois la date passée.
+export function nextScheduleStart(
+  ev: { dayOfWeek: string | null; specificDate: Date | null; startTime: string },
+  now: dayjs.Dayjs
+): dayjs.Dayjs | null {
+  const [h, m] = ev.startTime.split(":").map(Number);
+
+  if (ev.dayOfWeek) {
+    const target = ISO_WEEKDAY[ev.dayOfWeek];
+    if (!target) return null;
+    const today = now.startOf("day");
+    let date = today.isoWeekday(target); // même semaine civile que today
+    if (date.isBefore(today)) date = date.add(7, "day");
+    const start = date.hour(h).minute(m).second(0).millisecond(0);
+    return start.isAfter(now) ? start : start.add(7, "day");
+  }
+
+  if (ev.specificDate) {
+    const civil = dayjs.utc(ev.specificDate).format("YYYY-MM-DD");
+    const start = dayjs(civil).hour(h).minute(m).second(0).millisecond(0);
+    return start.isAfter(now) ? start : null;
+  }
+
+  return null;
+}
+
 export async function runRealtimePushJob(): Promise<{
   reminders: number;
   budgets: number;
   nudges: number;
+  schedules: number;
 }> {
   const now = dayjs();
   const to = now.add(365, "day").toDate();
@@ -26,6 +69,7 @@ export async function runRealtimePushJob(): Promise<{
   let remindersSent = 0;
   let budgetsSent = 0;
   let nudgesSent = 0;
+  let schedulesSent = 0;
 
   // ---- Rappels (temps réel) ----
   // Pas de borne basse sur dueDate : un cron toutes les 3 min ne doit pas
@@ -174,7 +218,44 @@ export async function runRealtimePushJob(): Promise<{
     });
   }
 
-  return { reminders: remindersSent, budgets: budgetsSent, nudges: nudgesSent };
+  // ---- Plannings (« me prévenir 20 min avant », délai fixe) ----
+  // Fenêtre [début-20 min, début) sur la prochaine occurrence : avec le tick de
+  // 3 min la notif part dans les 3 min suivant l'entrée en fenêtre. notifiedFor
+  // fige l'occurrence notifiée — sinon le tick suivant renverrait la même notif ;
+  // pour un récurrent l'occurrence change chaque semaine, donc ça repart seul.
+  const scheduleEvents = await prisma.scheduleEvent.findMany({
+    where: { isActive: true, notifyBeforeStart: true },
+    include: { user: { include: { pushSubscriptions: true } } },
+  });
+
+  for (const ev of scheduleEvents) {
+    const start = nextScheduleStart(ev, now);
+    if (!start) continue; // ponctuel déjà commencé
+    if (now.isBefore(start.subtract(20, "minute"))) continue; // pas encore l'heure
+    if (ev.notifiedFor?.getTime() === start.valueOf()) continue;
+
+    const subs = ev.user.pushSubscriptions;
+    if (subs.length === 0) continue;
+    const when = start.isSame(now, "day") ? "aujourd'hui" : "demain";
+    const sent = await sendPushToMany(subs, {
+      title: ev.title,
+      body: `Commence dans 20 min — ${when} à ${start.format("HH:mm")}`,
+    });
+    if (sent > 0) {
+      schedulesSent++;
+      await prisma.scheduleEvent.update({
+        where: { id: ev.id },
+        data: { notifiedFor: start.toDate() },
+      });
+    }
+  }
+
+  return {
+    reminders: remindersSent,
+    budgets: budgetsSent,
+    nudges: nudgesSent,
+    schedules: schedulesSent,
+  };
 }
 
 export async function runDigestJob(): Promise<{ digest: number }> {

@@ -338,6 +338,9 @@ function EventModal({
   const [startTime, setStartTime] = useState(event.startTime ?? "");
   const [endTime, setEndTime] = useState(event.endTime ?? "");
   const [color, setColor] = useState(event.color ?? "");
+  const [notifyBeforeStart, setNotifyBeforeStart] = useState(
+    event.notifyBeforeStart ?? false
+  );
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -387,6 +390,7 @@ function EventModal({
       startTime,
       endTime: endTime || undefined,
       color,
+      notifyBeforeStart,
     };
     if (mode === "recurrent") {
       payload.dayOfWeek = dayOfWeek;
@@ -583,6 +587,15 @@ function EventModal({
             </div>
           </div>
 
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={notifyBeforeStart}
+              onChange={(e) => setNotifyBeforeStart(e.target.checked)}
+            />
+            Me prévenir 20 min avant le début
+          </label>
+
           {error && <p className="text-xs text-rust">{error}</p>}
         </div>
         ) : (
@@ -610,6 +623,12 @@ function EventModal({
               <p className="text-sm">
                 {startTime}
                 {endTime ? ` – ${endTime}` : ""}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-muted mb-1">Notification</p>
+              <p className="text-sm">
+                {notifyBeforeStart ? "20 min avant le début" : "—"}
               </p>
             </div>
             <div>

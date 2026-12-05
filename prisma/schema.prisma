@@ -231,6 +231,13 @@ model ScheduleEvent {
   endTime      String?
   color        String?
 
+  // Notif push « 20 min avant le début » (délai fixe, cf. push-jobs.ts).
+  // notifiedFor = occurrence exacte déjà notifiée : le job tourne toutes les
+  // 3 min, sans ce marqueur la même fenêtre partirait ~7 fois. Recalculé à
+  // chaque occurrence (différente chaque semaine pour un récurrent).
+  notifyBeforeStart Boolean  @default(false)
+  notifiedFor       DateTime?
+
   isActive Boolean @default(true)
 
   createdAt DateTime @default(now())

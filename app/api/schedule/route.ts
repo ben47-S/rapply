@@ -23,6 +23,7 @@ const scheduleEventShape = {
   startTime: z.string().regex(HHMM), // "HH:mm"
   endTime: z.string().regex(HHMM).optional(),
   color: z.string().optional(),
+  notifyBeforeStart: z.boolean().optional(),
 };
 
 const scheduleEventSchema = z
