@@ -56,12 +56,88 @@ body {
   }
 }
 
+/* ---- Ouverture / fermeture des feuilles et modales ----
+   Mobile : la feuille monte depuis le bas. À partir de sm (640px, le point de
+   bascule de Tailwind où la feuille devient une modale centrée), elle grandit
+   depuis le centre. L'entrée n'utilise pas de fill-mode : l'état final des
+   keyframes est identique aux styles de base, donc rien ne persiste après
+   l'animation. La sortie garde forwards pour rester invisible jusqu'au
+   démontage (timeout EXIT_MS dans RemindersView). */
+@keyframes pwa-overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pwa-overlay-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes pwa-sheet-in {
+  from {
+    transform: translate3d(0, 100%, 0);
+  }
+}
+
+@keyframes pwa-sheet-out {
+  to {
+    transform: translate3d(0, 100%, 0);
+  }
+}
+
+@keyframes pwa-modal-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.94);
+  }
+}
+
+@keyframes pwa-modal-out {
+  to {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.94);
+  }
+}
+
 .pwa-sheet-overlay {
   z-index: 60;
+  animation: pwa-overlay-in 0.24s ease;
 }
 
 .pwa-sheet {
   max-height: min(90vh, calc(100dvh - 1rem));
+  animation: pwa-sheet-in 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 640px) {
+  .pwa-sheet {
+    animation-name: pwa-modal-in;
+    animation-duration: 0.28s;
+  }
+}
+
+.pwa-sheet-overlay.is-closing {
+  animation: pwa-overlay-out 0.24s ease forwards;
+}
+
+.pwa-sheet.is-closing {
+  animation: pwa-sheet-out 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (min-width: 640px) {
+  .pwa-sheet.is-closing {
+    animation-name: pwa-modal-out;
+    animation-duration: 0.28s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pwa-sheet-overlay,
+  .pwa-sheet {
+    animation: none;
+  }
 }
 
 .pull-to-refresh {

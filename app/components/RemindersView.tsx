@@ -22,6 +22,10 @@ import {
 const inputCls =
   "rounded border border-border-log bg-ink px-2 py-1.5 text-sm outline-none focus:border-brass";
 
+// Durée de la fermeture animée des feuilles/modales (cf. globals.css : la
+// sortie dure au plus 320 ms, on laisse une marge avant le démontage).
+const EXIT_MS = 360;
+
 function Spinner({ className = "" }: { className?: string }) {
   return (
     <span
@@ -70,6 +74,7 @@ export function RemindersView({
 }) {
   const [reminders, setReminders] = useState<R[]>(initial);
   const [open, setOpen] = useState<{ r?: R; defaultType?: string } | null>(null);
+  const [openClosing, setOpenClosing] = useState(false);
   const [filter, setFilter] = useState<"tous" | "avenir" | "retard" | "faits">(
     "tous"
   );
@@ -127,12 +132,26 @@ export function RemindersView({
     };
   }, []);
 
+  // Fermeture animée de la modale rappel : on la garde montée le temps de
+  // l'animation de sortie (classe is-closing), puis on démonte. Le garde-fou
+  // évite un double déclenchement ; sans rappel ouvert (SnoozeModal partage
+  // handleSaved), on referme immédiatement — rien d'visible à animer.
+  const closeReminderModal = () => {
+    if (openClosing) return;
+    if (!open) return setOpen(null);
+    setOpenClosing(true);
+    setTimeout(() => {
+      setOpen(null);
+      setOpenClosing(false);
+    }, EXIT_MS);
+  };
+
   const handleSaved = (
     updated: R | null,
     deletedId?: string,
     added?: R
   ) => {
-    setOpen(null);
+    closeReminderModal();
     if (deletedId) {
       setReminders((list) => list.filter((x) => x.id !== deletedId));
       return;
@@ -310,7 +329,8 @@ export function RemindersView({
           defaultType={open.defaultType}
           categories={categories}
           currency={currency}
-          onClose={() => setOpen(null)}
+          closing={openClosing}
+          onClose={closeReminderModal}
           onSaved={handleSaved}
         />
       )}
@@ -328,6 +348,7 @@ export function RemindersView({
 
 function ReminderModal({
   r,
+  closing = false,
   onClose,
   onSaved,
   defaultType,
@@ -335,6 +356,7 @@ function ReminderModal({
   currency = "XOF",
 }: {
   r?: R;
+  closing?: boolean;
   onClose: () => void;
   onSaved: (updated: R | null, deletedId?: string, added?: R) => void;
   defaultType?: string;
@@ -636,11 +658,15 @@ function ReminderModal({
   return (
     <>
       <div
-        className="pwa-sheet-overlay fixed inset-0 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4"
+        className={`pwa-sheet-overlay fixed inset-0 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4${
+          closing ? " is-closing" : ""
+        }`}
         onClick={onClose}
       >
       <div
-        className="pwa-sheet w-full sm:max-w-md max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-lg bg-surface border-0 sm:border border-border-log p-4 text-parchment"
+        className={`pwa-sheet w-full sm:max-w-md max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-lg bg-surface border-0 sm:border border-border-log p-4 text-parchment${
+          closing ? " is-closing" : ""
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-3">
