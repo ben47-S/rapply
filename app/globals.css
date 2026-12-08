@@ -133,9 +133,36 @@ body {
   }
 }
 
+/* Menu déroulant du burger : petit scale/fade depuis le coin d'ancrage
+   (l'origine vient des classes Tailwind origin-top-left / origin-top-right).
+   Sortie courte : un dropdown doit être snappy. */
+@keyframes pwa-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(-4px);
+  }
+}
+
+@keyframes pwa-menu-out {
+  to {
+    opacity: 0;
+    transform: scale(0.92) translateY(-4px);
+    pointer-events: none;
+  }
+}
+
+.pwa-menu {
+  animation: pwa-menu-in 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pwa-menu.is-closing {
+  animation: pwa-menu-out 0.14s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pwa-sheet-overlay,
-  .pwa-sheet {
+  .pwa-sheet,
+  .pwa-menu {
     animation: none;
   }
 }

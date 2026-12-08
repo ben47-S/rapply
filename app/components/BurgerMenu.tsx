@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MoreIcon } from "@/app/components/IconButton";
 import { SECONDARY_LINKS, isActive } from "@/app/lib/nav";
+import { useSheetClose } from "@/app/lib/use-sheet-close";
 
 export function BurgerMenu({
   align = "right",
@@ -16,27 +17,40 @@ export function BurgerMenu({
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
+  // Dropdown, pas une feuille : sortie courte (180 ms) calée sur pwa-menu-out.
+  const { closing, requestClose } = useSheetClose(() => setOpen(false), 180);
+  // Garde-fous : requestClose sur un menu déjà fermé laisserait `closing` vrai
+  // 180 ms — rouvrir pendant ce laps montrerait un menu qui se referme. Les
+  // refs ne s'écrivent que dans des effets (règle react-hooks/refs).
+  const openRef = useRef(false);
+  const prevPathname = useRef(pathname);
+
+  useEffect(() => {
+    openRef.current = open;
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
     function handleClick(e: MouseEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) {
-        setOpen(false);
+        requestClose();
       }
     }
     document.addEventListener("mousedown", handleClick);
     return () => document.removeEventListener("mousedown", handleClick);
-  }, [open]);
+  }, [open, requestClose]);
 
   useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
+    if (prevPathname.current === pathname) return;
+    prevPathname.current = pathname;
+    if (openRef.current) requestClose();
+  }, [pathname, requestClose]);
 
   return (
     <div ref={ref} className="relative">
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => (open ? requestClose() : setOpen(true))}
         aria-label="Plus de liens"
         className={`hover:text-parchment transition-colors ${
           size === "md" ? "-m-1 p-1" : ""
@@ -46,9 +60,9 @@ export function BurgerMenu({
       </button>
       {open && (
         <div
-          className={`absolute top-full mt-2 z-50 min-w-[140px] bg-surface-raised border border-border-log rounded-md py-1 shadow-lg ${
-            align === "left" ? "left-0" : "right-0"
-          }`}
+          className={`absolute top-full mt-2 z-50 min-w-[140px] bg-surface-raised border border-border-log rounded-md py-1 shadow-lg pwa-menu${
+            closing ? " is-closing" : ""
+          } ${align === "left" ? "left-0 origin-top-left" : "right-0 origin-top-right"}`}
         >
           {SECONDARY_LINKS.map((item) => (
             <Link

@@ -18,7 +18,10 @@ const EXIT_MS = 360;
  *   sauvegarde, suppression…). Stable et idempotent : un double clic ne
  *   relance pas le timer.
  */
-export function useSheetClose(onClose: () => void): {
+export function useSheetClose(
+  onClose: () => void,
+  durationMs: number = EXIT_MS
+): {
   closing: boolean;
   requestClose: () => void;
 } {
@@ -37,8 +40,8 @@ export function useSheetClose(onClose: () => void): {
       timer.current = null;
       setClosing(false);
       onCloseRef.current();
-    }, EXIT_MS);
-  }, []);
+    }, durationMs);
+  }, [durationMs]);
 
   // Démontage pendant l'animation (navigation, etc.) : on annule le timer.
   useEffect(
