@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import dayjs from "@/app/lib/dayjs";
+import { useSheetClose } from "@/app/lib/use-sheet-close";
 
 type Alert = {
   b: {
@@ -19,15 +20,18 @@ type Alert = {
 
 export function DashboardBudgets({ alerts, currency }: { alerts: Alert[]; currency: string }) {
   const [open, setOpen] = useState<Alert | "all" | null>(null);
+  const { closing: alertsClosing, requestClose: closeAlerts } = useSheetClose(
+    () => setOpen(null)
+  );
 
   useEffect(() => {
     if (!open) return;
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(null);
+      if (event.key === "Escape") closeAlerts();
     };
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [open]);
+  }, [open, closeAlerts]);
 
   if (alerts.length === 0) {
     return (
@@ -92,11 +96,11 @@ export function DashboardBudgets({ alerts, currency }: { alerts: Alert[]; curren
 
       {open && (
         <div
-          className="pwa-sheet-overlay fixed inset-0 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4"
-          onClick={() => setOpen(null)}
+          className={`pwa-sheet-overlay fixed inset-0 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4${alertsClosing ? " is-closing" : ""}`}
+          onClick={closeAlerts}
         >
           <div
-            className="pwa-sheet w-full sm:max-w-md max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-lg bg-surface border-0 sm:border border-border-log p-4 text-parchment"
+            className={`pwa-sheet w-full sm:max-w-md max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-lg bg-surface border-0 sm:border border-border-log p-4 text-parchment${alertsClosing ? " is-closing" : ""}`}
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
@@ -109,7 +113,7 @@ export function DashboardBudgets({ alerts, currency }: { alerts: Alert[]; curren
                   : open.b.category?.name ?? "Budget global"}
               </h2>
               <button
-                onClick={() => setOpen(null)}
+                onClick={closeAlerts}
                 aria-label="Fermer"
                 className="text-muted hover:text-parchment text-sm"
               >

@@ -7,6 +7,7 @@ import { ScheduleToolbar } from "@/app/components/ScheduleToolbar";
 import { IconButton, PlusIcon } from "@/app/components/IconButton";
 import { PageLayout } from "@/app/components/PageLayout";
 import { ConfirmDialog } from "@/app/components/ConfirmDialog";
+import { useSheetClose } from "@/app/lib/use-sheet-close";
 import {
   dayEventsFor,
   buildSegments,
@@ -156,7 +157,9 @@ export function ScheduleView({
     });
   };
 
-  const close = () => setModal({ open: false, editing: null });
+  const { closing: modalClosing, requestClose: close } = useSheetClose(() =>
+    setModal({ open: false, editing: null })
+  );
 
   return (
     <PageLayout
@@ -246,6 +249,7 @@ export function ScheduleView({
         <EventModal
           event={modal.editing}
           events={events}
+          closing={modalClosing}
           onClose={close}
           onSaved={() => {
             close();
@@ -322,11 +326,13 @@ function EventModal({
   events,
   onClose,
   onSaved,
+  closing = false,
 }: {
   event: any;
   events: any[];
   onClose: () => void;
   onSaved: () => void;
+  closing?: boolean;
 }) {
   const [title, setTitle] = useState(event.title ?? "");
   const [description, setDescription] = useState(event.description ?? "");
@@ -447,11 +453,11 @@ function EventModal({
   return (
     <>
       <div
-        className="pwa-sheet-overlay fixed inset-0 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4"
+        className={`pwa-sheet-overlay fixed inset-0 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4${closing ? " is-closing" : ""}`}
         onClick={onClose}
       >
       <div
-        className="pwa-sheet w-full sm:max-w-md max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-lg bg-surface border-0 sm:border border-border-log p-4 text-parchment"
+        className={`pwa-sheet w-full sm:max-w-md max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-lg bg-surface border-0 sm:border border-border-log p-4 text-parchment${closing ? " is-closing" : ""}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-3">

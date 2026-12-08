@@ -5,6 +5,7 @@ import dayjs from "@/app/lib/dayjs";
 import { IconButton, PlusIcon, ChartIcon } from "@/app/components/IconButton";
 import { PageLayout } from "@/app/components/PageLayout";
 import { ConfirmDialog } from "@/app/components/ConfirmDialog";
+import { useSheetClose } from "@/app/lib/use-sheet-close";
 
 function Spinner({ className = "" }: { className?: string }) {
   return (
@@ -34,6 +35,9 @@ export function FinancesView({
   const [stats, setStats] = useState<any>(initialStats);
   const [showStats, setShowStats] = useState(false);
   const [open, setOpen] = useState<{ tx?: Tx } | null>(null);
+  const { closing: txClosing, requestClose: closeTx } = useSheetClose(() =>
+    setOpen(null)
+  );
   const [period, setPeriod] = useState<"jour" | "mois" | "annee">("mois");
 
   const [refreshing, setRefreshing] = useState(false);
@@ -73,7 +77,7 @@ export function FinancesView({
     .reduce((sum: number, t: Tx) => sum + Number(t.amount), 0);
 
   const handleSaved = (updated: Tx | null, deletedId?: string) => {
-    setOpen(null);
+    closeTx();
     refreshStats();
     if (deletedId) {
       setTransactions((t) => t.filter((x) => x.id !== deletedId));
@@ -370,7 +374,8 @@ export function FinancesView({
           tx={open.tx}
           categories={categories}
           defaultCurrency={defaultCurrency}
-          onClose={() => setOpen(null)}
+          onClose={closeTx}
+          closing={txClosing}
           onSaved={handleSaved}
           onCategoryAdded={handleCategoryAdded}
         />
@@ -384,6 +389,7 @@ function TransactionModal({
   categories,
   defaultCurrency,
   onClose,
+  closing = false,
   onSaved,
   onCategoryAdded,
 }: {
@@ -391,6 +397,7 @@ function TransactionModal({
   categories: Cat[];
   defaultCurrency: string;
   onClose: () => void;
+  closing?: boolean;
   onSaved: (updated: Tx | null, deletedId?: string) => void;
   onCategoryAdded: (c: Cat) => void;
 }) {
@@ -514,11 +521,11 @@ function TransactionModal({
   return (
     <>
       <div
-        className="pwa-sheet-overlay fixed inset-0 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4"
+        className={`pwa-sheet-overlay fixed inset-0 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4${closing ? " is-closing" : ""}`}
         onClick={onClose}
       >
       <div
-        className="pwa-sheet w-full sm:max-w-md max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-lg bg-surface border-0 sm:border border-border-log p-4 text-parchment"
+        className={`pwa-sheet w-full sm:max-w-md max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-lg bg-surface border-0 sm:border border-border-log p-4 text-parchment${closing ? " is-closing" : ""}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-3">

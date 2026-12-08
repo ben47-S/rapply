@@ -5,6 +5,7 @@ import dayjs from "@/app/lib/dayjs";
 import { IconButton, PlusIcon } from "@/app/components/IconButton";
 import { PageLayout } from "@/app/components/PageLayout";
 import { ConfirmDialog } from "@/app/components/ConfirmDialog";
+import { useSheetClose } from "@/app/lib/use-sheet-close";
 
 function Spinner({ className = "" }: { className?: string }) {
   return (
@@ -34,9 +35,12 @@ export function BudgetsView({
 }) {
   const [budgets, setBudgets] = useState<B[]>(initial);
   const [open, setOpen] = useState<{ b?: B } | null>(null);
+  const { closing: budgetClosing, requestClose: closeBudget } = useSheetClose(
+    () => setOpen(null)
+  );
 
   const handleSaved = (updated: B | null, deletedId?: string) => {
-    setOpen(null);
+    closeBudget();
     if (deletedId) {
       setBudgets((list) => list.filter((x) => x.id !== deletedId));
       return;
@@ -131,7 +135,8 @@ export function BudgetsView({
           b={open.b}
           categories={categories}
           defaultCurrency={defaultCurrency}
-          onClose={() => setOpen(null)}
+          closing={budgetClosing}
+          onClose={closeBudget}
           onSaved={handleSaved}
         />
       )}
@@ -143,12 +148,14 @@ function BudgetModal({
   b,
   categories,
   defaultCurrency,
+  closing = false,
   onClose,
   onSaved,
 }: {
   b?: B;
   categories: C[];
   defaultCurrency: string;
+  closing?: boolean;
   onClose: () => void;
   onSaved: (updated: B | null, deletedId?: string) => void;
 }) {
@@ -237,11 +244,11 @@ function BudgetModal({
   return (
     <>
       <div
-        className="pwa-sheet-overlay fixed inset-0 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4"
+        className={`pwa-sheet-overlay fixed inset-0 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4${closing ? " is-closing" : ""}`}
         onClick={onClose}
       >
       <div
-        className="pwa-sheet w-full sm:max-w-md max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-lg bg-surface border-0 sm:border border-border-log p-4 text-parchment"
+        className={`pwa-sheet w-full sm:max-w-md max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-lg bg-surface border-0 sm:border border-border-log p-4 text-parchment${closing ? " is-closing" : ""}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-3">

@@ -6,6 +6,7 @@ import { CURRENCIES, CURRENCY_LABELS } from "@/app/lib/currencies";
 import { BackButton, DownloadIcon, UploadIcon } from "@/app/components/IconButton";
 import { PushSubscribeButton } from "@/app/components/PushSubscribeButton";
 import { PageLayout } from "@/app/components/PageLayout";
+import { useSheetClose } from "@/app/lib/use-sheet-close";
 
 function Spinner({ className = "" }: { className?: string }) {
   return (
@@ -50,6 +51,9 @@ export function SettingsView({
   const [importResult, setImportResult] = useState<Record<string, number> | null>(null);
 
   const [showWipeConfirm, setShowWipeConfirm] = useState(false);
+  const { closing: wipeClosing, requestClose: closeWipe } = useSheetClose(() =>
+    setShowWipeConfirm(false)
+  );
   const [wipeConfirmText, setWipeConfirmText] = useState("");
   const [wiping, setWiping] = useState(false);
   const [wipeError, setWipeError] = useState("");
@@ -529,14 +533,14 @@ export function SettingsView({
 
     {showWipeConfirm && (
       <div
-        className="pwa-sheet-overlay fixed inset-0 flex items-end sm:items-center justify-center bg-black/70 p-0 sm:p-4"
-        onClick={() => !wiping && setShowWipeConfirm(false)}
+        className={`pwa-sheet-overlay fixed inset-0 flex items-end sm:items-center justify-center bg-black/70 p-0 sm:p-4${wipeClosing ? " is-closing" : ""}`}
+        onClick={() => !wiping && closeWipe()}
         role="alertdialog"
         aria-modal="true"
         aria-label="Supprimer toutes mes données"
       >
         <div
-          className="pwa-sheet w-full sm:max-w-sm rounded-t-2xl sm:rounded-lg bg-surface border-0 sm:border border-border-log p-4 text-parchment"
+          className={`pwa-sheet w-full sm:max-w-sm rounded-t-2xl sm:rounded-lg bg-surface border-0 sm:border border-border-log p-4 text-parchment${wipeClosing ? " is-closing" : ""}`}
           onClick={(e) => e.stopPropagation()}
         >
           <h2 className="font-display text-base mb-1 text-rust">Supprimer toutes mes données</h2>
@@ -554,7 +558,7 @@ export function SettingsView({
           {wipeError && <p className="text-xs text-rust mb-2">{wipeError}</p>}
           <div className="flex gap-2 mt-2 justify-end">
             <button
-              onClick={() => setShowWipeConfirm(false)}
+              onClick={closeWipe}
               disabled={wiping}
               className="px-3 py-1.5 text-xs rounded border border-border-log text-muted hover:text-parchment disabled:opacity-50"
             >

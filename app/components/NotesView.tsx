@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { IconButton, PlusIcon } from "@/app/components/IconButton";
 import { PageLayout } from "@/app/components/PageLayout";
 import { ConfirmDialog } from "@/app/components/ConfirmDialog";
+import { useSheetClose } from "@/app/lib/use-sheet-close";
 import { reminderSummary } from "@/app/lib/recurrence";
 
 function Spinner({ className = "" }: { className?: string }) {
@@ -21,6 +22,9 @@ type Rm = any;
 export function NotesView({ notes: initial, reminders }: { notes: N[]; reminders: Rm[] }) {
   const [notes, setNotes] = useState<N[]>(initial);
   const [open, setOpen] = useState<{ n?: N } | null>(null);
+  const { closing: noteClosing, requestClose: closeNote } = useSheetClose(() =>
+    setOpen(null)
+  );
   const [query, setQuery] = useState("");
 
   const filtered = notes.filter((n: N) => {
@@ -32,7 +36,7 @@ export function NotesView({ notes: initial, reminders }: { notes: N[]; reminders
   });
 
   const handleSaved = (updated: N | null, deletedId?: string) => {
-    setOpen(null);
+    closeNote();
     if (deletedId) {
       setNotes((list) => list.filter((x) => x.id !== deletedId));
       return;
@@ -108,7 +112,8 @@ export function NotesView({ notes: initial, reminders }: { notes: N[]; reminders
         <NoteModal
           n={open.n}
           reminders={reminders}
-          onClose={() => setOpen(null)}
+          closing={noteClosing}
+          onClose={closeNote}
           onSaved={handleSaved}
         />
       )}
@@ -121,11 +126,13 @@ function NoteModal({
   reminders,
   onClose,
   onSaved,
+  closing = false,
 }: {
   n?: N;
   reminders: Rm[];
   onClose: () => void;
   onSaved: (updated: N | null, deletedId?: string) => void;
+  closing?: boolean;
 }) {
   const isNew = !n;
   const [title, setTitle] = useState(n?.title ?? "");
@@ -198,11 +205,11 @@ function NoteModal({
   return (
     <>
       <div
-        className="pwa-sheet-overlay fixed inset-0 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4"
+        className={`pwa-sheet-overlay fixed inset-0 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4${closing ? " is-closing" : ""}`}
         onClick={onClose}
       >
       <div
-        className="pwa-sheet w-full sm:max-w-md max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-lg bg-surface border-0 sm:border border-border-log p-4 text-parchment"
+        className={`pwa-sheet w-full sm:max-w-md max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-lg bg-surface border-0 sm:border border-border-log p-4 text-parchment${closing ? " is-closing" : ""}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-3">

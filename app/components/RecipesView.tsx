@@ -5,6 +5,7 @@ import dayjs from "@/app/lib/dayjs";
 import { BackButton, IconButton, PlusIcon } from "@/app/components/IconButton";
 import { PageLayout } from "@/app/components/PageLayout";
 import { ConfirmDialog } from "@/app/components/ConfirmDialog";
+import { useSheetClose } from "@/app/lib/use-sheet-close";
 
 function Spinner({ className = "" }: { className?: string }) {
   return (
@@ -71,6 +72,9 @@ export function RecipesView({
 }) {
   const [recipes, setRecipes] = useState<R[]>(initial);
   const [open, setOpen] = useState<{ r?: R } | null>(null);
+  const { closing: recipeClosing, requestClose: closeRecipe } = useSheetClose(
+    () => setOpen(null)
+  );
   const [query, setQuery] = useState("");
 
   const filtered = recipes.filter((r: R) => {
@@ -79,7 +83,7 @@ export function RecipesView({
   });
 
   const handleSaved = (updated: R | null, deletedId?: string) => {
-    setOpen(null);
+    closeRecipe();
     if (deletedId) {
       setRecipes((list) => list.filter((x) => x.id !== deletedId));
       return;
@@ -207,7 +211,8 @@ export function RecipesView({
         <RecipeModal
           r={open.r}
           currency={currency}
-          onClose={() => setOpen(null)}
+          onClose={closeRecipe}
+          closing={recipeClosing}
           onSaved={handleSaved}
         />
       )}
@@ -219,11 +224,13 @@ function RecipeModal({
   r,
   currency,
   onClose,
+  closing = false,
   onSaved,
 }: {
   r?: R;
   currency: string;
   onClose: () => void;
+  closing?: boolean;
   onSaved: (updated: R | null, deletedId?: string) => void;
 }) {
   const isNew = !r;
@@ -396,11 +403,11 @@ function RecipeModal({
   return (
     <>
       <div
-        className="pwa-sheet-overlay fixed inset-0 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4"
+        className={`pwa-sheet-overlay fixed inset-0 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4${closing ? " is-closing" : ""}`}
         onClick={onClose}
       >
       <div
-        className="pwa-sheet w-full sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-lg bg-surface border-0 sm:border border-border-log p-4 text-parchment"
+        className={`pwa-sheet w-full sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-lg bg-surface border-0 sm:border border-border-log p-4 text-parchment${closing ? " is-closing" : ""}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-3">

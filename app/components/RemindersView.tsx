@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import dayjs from "@/app/lib/dayjs";
+import { useSheetClose } from "@/app/lib/use-sheet-close";
 import { IconButton, PlusIcon } from "@/app/components/IconButton";
 import { PageLayout } from "@/app/components/PageLayout";
 import { ConfirmDialog } from "@/app/components/ConfirmDialog";
@@ -21,10 +22,6 @@ import {
 
 const inputCls =
   "rounded border border-border-log bg-ink px-2 py-1.5 text-sm outline-none focus:border-brass";
-
-// Durée de la fermeture animée des feuilles/modales (cf. globals.css : la
-// sortie dure au plus 320 ms, on laisse une marge avant le démontage).
-const EXIT_MS = 360;
 
 function Spinner({ className = "" }: { className?: string }) {
   return (
@@ -74,7 +71,6 @@ export function RemindersView({
 }) {
   const [reminders, setReminders] = useState<R[]>(initial);
   const [open, setOpen] = useState<{ r?: R; defaultType?: string } | null>(null);
-  const [openClosing, setOpenClosing] = useState(false);
   const [filter, setFilter] = useState<"tous" | "avenir" | "retard" | "faits">(
     "tous"
   );
@@ -132,19 +128,16 @@ export function RemindersView({
     };
   }, []);
 
-  // Fermeture animée de la modale rappel : on la garde montée le temps de
-  // l'animation de sortie (classe is-closing), puis on démonte. Le garde-fou
-  // évite un double déclenchement ; sans rappel ouvert (SnoozeModal partage
-  // handleSaved), on referme immédiatement — rien d'visible à animer.
-  const closeReminderModal = () => {
-    if (openClosing) return;
-    if (!open) return setOpen(null);
-    setOpenClosing(true);
-    setTimeout(() => {
-      setOpen(null);
-      setOpenClosing(false);
-    }, EXIT_MS);
-  };
+  // Fermeture animée via le hook partagé : la classe is-closing joue la
+  // sortie, puis onClose démonte. Sans rappel ouvert (SnoozeModal partage
+  // handleSaved), fermeture immédiate — rien d'visible à animer.
+  const { closing: openClosing, requestClose: requestCloseOpen } = useSheetClose(
+    () => setOpen(null)
+  );
+  const { closing: snoozeClosing, requestClose: closeSnooze } = useSheetClose(
+    () => setSnooze(null)
+  );
+  const closeReminderModal = () => (open ? requestCloseOpen() : setOpen(null));
 
   const handleSaved = (
     updated: R | null,
@@ -338,7 +331,8 @@ export function RemindersView({
       {snooze && (
         <SnoozeModal
           r={snooze}
-          onClose={() => setSnooze(null)}
+          closing={snoozeClosing}
+          onClose={closeSnooze}
           onSaved={handleSaved}
         />
       )}
@@ -1122,10 +1116,12 @@ function ReminderModal({
 // et la relance 12 h repartent à neuf pour la nouvelle date.
 function SnoozeModal({
   r,
+  closing = false,
   onClose,
   onSaved,
 }: {
   r: R;
+  closing?: boolean;
   onClose: () => void;
   onSaved: (updated: R) => void;
 }) {
@@ -1166,11 +1162,15 @@ function SnoozeModal({
 
   return (
     <div
-      className="pwa-sheet-overlay fixed inset-0 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4"
+      className={`pwa-sheet-overlay fixed inset-0 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4${
+        closing ? " is-closing" : ""
+      }`}
       onClick={onClose}
     >
       <div
-        className="pwa-sheet w-full sm:max-w-sm rounded-t-2xl sm:rounded-lg bg-surface border-0 sm:border border-border-log p-4 text-parchment"
+        className={`pwa-sheet w-full sm:max-w-sm rounded-t-2xl sm:rounded-lg bg-surface border-0 sm:border border-border-log p-4 text-parchment${
+          closing ? " is-closing" : ""
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-3">
