@@ -69,11 +69,22 @@ export async function GET(req: NextRequest) {
     recipes,
   };
 
+  const recordCount =
+    categories.length +
+    reminders.length +
+    notes.length +
+    transactions.length +
+    budgets.length +
+    scheduleEvents.length +
+    recipes.length;
+
   return new NextResponse(JSON.stringify(exportPayload, null, 2), {
     status: 200,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Content-Disposition": `attachment; filename="rapply-backup-${dateStr}.json"`,
+      "Cache-Control": "no-store",
+      "X-Rapply-Export-Record-Count": String(recordCount),
     },
   });
 }

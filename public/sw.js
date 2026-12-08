@@ -1,4 +1,4 @@
-const CACHE_NAME = "rapply-cache-v6";
+const CACHE_NAME = "rapply-cache-v7";
 
 // Toujours disponibles, sans auth : doivent réussir ou l'installation échoue.
 // logo-ben-512.png est ici (et pas seulement dans le fetch handler générique
@@ -94,7 +94,8 @@ self.addEventListener("fetch", (event) => {
   if (
     url.pathname.startsWith("/api/auth") ||
     url.pathname.startsWith("/api/push/send") ||
-    url.pathname.startsWith("/api/push/digest")
+    url.pathname.startsWith("/api/push/digest") ||
+    url.pathname === "/api/export"
   ) {
     return;
   }

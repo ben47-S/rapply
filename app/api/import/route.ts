@@ -105,6 +105,7 @@ const importSchema = z.object({
         startTime: z.string(),
         endTime: z.string().nullable().optional(),
         color: z.string().nullable().optional(),
+        notifyBeforeStart: z.boolean().default(false),
         isActive: z.boolean().default(true),
       })
     )
@@ -272,6 +273,7 @@ export async function POST(req: NextRequest) {
           startTime: e.startTime,
           endTime: e.endTime,
           color: e.color,
+          notifyBeforeStart: e.notifyBeforeStart,
           isActive: e.isActive,
           userId,
         })),

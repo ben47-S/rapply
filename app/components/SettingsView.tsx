@@ -46,6 +46,9 @@ export function SettingsView({
   const [newCatError, setNewCatError] = useState("");
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
+  const [exportedRecords, setExportedRecords] = useState<number | null>(null);
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState("");
   const [importResult, setImportResult] = useState<Record<string, number> | null>(null);
@@ -92,6 +95,57 @@ export function SettingsView({
       setNewCatColor("#C89B3C");
     } finally {
       if (alive.current) setNewCatSaving(false);
+    }
+  };
+
+  const handleExport = async () => {
+    setExportError("");
+    setExportedRecords(null);
+    setExporting(true);
+    try {
+      const res = await fetch("/api/export", { cache: "no-store" });
+      if (!res.ok) {
+        setExportError(
+          `Échec de l'export (HTTP ${res.status}). Aucune sauvegarde n'a été téléchargée.`
+        );
+        return;
+      }
+
+      if (!res.headers.get("content-type")?.includes("application/json")) {
+        setExportError("Le serveur n'a pas renvoyé une sauvegarde JSON valide.");
+        return;
+      }
+
+      const blob = await res.blob();
+      if (blob.size === 0) {
+        setExportError("Le fichier de sauvegarde est vide. Aucun téléchargement effectué.");
+        return;
+      }
+
+      const disposition = res.headers.get("content-disposition");
+      const filename =
+        disposition?.match(/filename="([^"]+)"/)?.[1] ??
+        `rapply-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 30_000);
+
+      const countHeader = res.headers.get("X-Rapply-Export-Record-Count");
+      if (countHeader !== null) {
+        const count = Number(countHeader);
+        if (Number.isSafeInteger(count) && count >= 0) {
+          setExportedRecords(count);
+        }
+      }
+    } catch {
+      setExportError("Erreur réseau pendant l'export. Vérifiez la connexion et réessayez.");
+    } finally {
+      if (alive.current) setExporting(false);
     }
   };
 
@@ -441,16 +495,29 @@ export function SettingsView({
           Sauvegarde & Export des données
         </h2>
         <p className="text-xs text-muted mb-4">
-          Téléchargez une copie complète au format JSON de toutes vos données (rappels, notes, transactions, budgets, emploi du temps).
+          Téléchargez une copie JSON de vos catégories, rappels, notes, transactions, budgets, événements et recettes.
         </p>
-        <a
-          href="/api/export"
-          download
-          className="inline-flex items-center gap-2 px-3 py-2 text-xs rounded font-medium border border-border-log bg-ink hover:border-brass text-parchment transition-colors cursor-pointer"
+        <button
+          type="button"
+          onClick={handleExport}
+          disabled={exporting}
+          className="inline-flex items-center gap-2 px-3 py-2 text-xs rounded font-medium border border-border-log bg-ink hover:border-brass text-parchment transition-colors cursor-pointer disabled:opacity-60"
         >
-          <DownloadIcon className="w-4 h-4 text-brass" />
-          Exporter toutes les données (JSON)
-        </a>
+          {exporting ? <Spinner /> : <DownloadIcon className="w-4 h-4 text-brass" />}
+          {exporting ? "Préparation de la sauvegarde…" : "Exporter toutes les données (JSON)"}
+        </button>
+        {exportError && (
+          <p role="alert" className="text-xs text-rust mt-2">
+            {exportError}
+          </p>
+        )}
+        {exportedRecords !== null && (
+          <p role="status" className="text-xs text-teal-log mt-2">
+            {exportedRecords === 0
+              ? "Sauvegarde téléchargée, mais aucune donnée métier n'a été trouvée."
+              : `Sauvegarde téléchargée : ${exportedRecords} enregistrements.`}
+          </p>
+        )}
 
         <div className="mt-4 pt-4 border-t border-border-log">
           <p className="text-xs text-muted mb-3">
